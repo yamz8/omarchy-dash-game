@@ -5,12 +5,12 @@ Collect all 100 dots and stars in the Omarchy maze before the bugs take your thr
 ## Install on Omarchy
 
 ```bash
-omarchy games vibes install https://github.com/yamz8/omarchy-omarchy-dash-game
+omarchy games vibes install https://github.com/yamz8/omarchy-dash-game
 ```
 
 You can also paste the repository URL into **Install → Gaming → Game Vibes** in the Omarchy menu. Open **Game Vibes** from the app launcher to play again.
 
-The installer removes the first `omarchy-` and the final `-game` from the repository name, leaving `omarchy-dash`. Game Vibes supplies Three.js and your desktop theme.
+The game installs to `~/Games/vibes/dash`. Game Vibes supplies Three.js and your desktop theme.
 
 ## Controls
 
