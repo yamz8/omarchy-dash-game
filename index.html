@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omarchy Dash</title>
+<meta name="description" content="Race through the square Omarchy icon and dodge the bugs">
+<style>
+  :root { --unit:min(1vw,1.8vh); --num:calc(var(--unit) * 1.85); --dim:color-mix(in srgb,var(--paper) 67%,var(--bg)); }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--background); color:var(--paper); font-family:"JetBrainsMono Nerd Font",ui-monospace, monospace; user-select:none; touch-action:none; }
+  canvas { display:block; outline:none; }
+  #ready { display:none; position:absolute; left:50%; top:5.6vh; transform:translate(-50%,-50%); font-weight:700; font-size:clamp(11px,min(2.6vw,2.2vh),26px); text-align:center; color:var(--violet); }
+  .playing.waiting #ready { display:block; }
+  #ready span { display:block; font-size:.86em; color:var(--paper); font-weight:400; }
+  @media (min-aspect-ratio: 29/20) {
+    #ready { top:50%; left:2.8vw; transform:translateY(-50%); text-align:left; }
+  }
+  svg { display:block; }
+  #hud,#session,.screen { position:fixed; inset:0; pointer-events:none; }
+  #hud { display:flex; justify-content:space-between; inset:calc(var(--unit)*2.9) 4.5vw auto; z-index:2; }
+  .counter { width:28%; }
+  .counter.high { display:flex; flex-direction:column; align-items:flex-end; }
+  .label { display:flex; align-items:center; gap:.6em; font-size:clamp(10px,calc(var(--unit)*1.12),26px); color:var(--violet); font-weight:bold; letter-spacing:.17em; text-transform:uppercase; margin-bottom:.42em; }
+  #trophy { width:1.15em; color:var(--gold); }
+  #score,#best { position:absolute; opacity:0; }
+  #score-digits,#best-digits { height:var(--num); color:var(--paper); }
+  #hud svg:not(#trophy),#start-type svg { height:100%; width:auto; }
+  #session { display:none; }
+  body.live #session { display:block; }
+  body.live #hud { inset:calc(var(--unit)*1.2) 2.8vw auto; --num:calc(var(--unit)*1.55); }
+  body.live .label { font-size:clamp(9px,var(--unit),22px); margin-bottom:.28em; }
+  #lives,#dots { position:absolute; top:calc(var(--unit)*4.8); display:flex; align-items:center; }
+  #lives { left:2.8vw; gap:calc(var(--unit)*.42); }
+  #lives i { display:block; width:1.05em; height:1.05em; font-size:max(9px,calc(var(--unit)*1.15)); background:var(--player); position:relative; }
+  #lives i:before,#lives i:after { content:""; width:15%; height:30%; top:32%; left:38%; position:absolute; background:var(--bg); }
+  #lives i:after { left:70%; }
+  #dots { right:2.8vw; font-size:max(10px,calc(var(--unit)*1.03)); font-weight:bold; gap:.64em; color:var(--gold); }
+  #dots:before { content:""; width:.53em; height:.53em; background:currentColor; }
+  .screen { z-index:3; display:none; text-align:center; background:color-mix(in srgb,var(--bg) 80%,transparent); place-items:center; }
+  .screen.show { display:grid; }
+  .screen h1 { margin:0 0 .65em; color:var(--paper); font-size:clamp(21px,calc(var(--unit)*4.4),96px); letter-spacing:.035em; text-shadow:0 .07em var(--deep); text-transform:uppercase; }
+  .screen h1 svg { margin:auto; height:1em; width:auto; max-width:86vw; }
+  .screen p { margin:.84em 0; font-size:clamp(12px,calc(var(--unit)*1.4),30px); }
+  .screen > div:not(#start,.strip) { padding:3vh 4vw; background:var(--bg); box-shadow:0 -3px var(--violet),0 3px var(--deep); }
+  #title { background:none; }
+  #title > * { position:absolute; left:50%; transform:translate(-50%,-50%); margin:0; }
+  #title #chase { width:calc(var(--unit)*33); top:10.3%; image-rendering:pixelated; }
+  #brand { width:calc(var(--unit)*31); top:60.6%; }
+  #brand svg { width:100%; height:auto; overflow:visible; }
+  #tagline { top:70.35%; color:var(--paper); font-size:clamp(11px,calc(var(--unit)*1.37),33px); font-weight:500; white-space:nowrap; }
+  #start { top:81%; display:flex; justify-content:center; align-items:center; gap:1em; height:3.35em; padding:0 1.95em; background:var(--violet); color:var(--buttonInk); font-weight:bold; font-size:clamp(11px,calc(var(--unit)*1.2),30px); box-shadow:inset 0 .22em color-mix(in srgb,var(--violet),white 32%),inset 0 -.37em var(--deep); cursor:pointer; pointer-events:auto; clip-path:polygon(0 .46em,.46em .46em,.46em 0,calc(100% - .46em) 0,calc(100% - .46em) .46em,100% .46em,100% calc(100% - .46em),calc(100% - .46em) calc(100% - .46em),calc(100% - .46em) 100%,.46em 100%,.46em calc(100% - .46em),0 calc(100% - .46em)); }
+  #start:hover { filter:brightness(1.13); }
+  #start:active { margin-top:.2em; }
+  #start-type,#start>svg { height:.92em; margin-bottom:.15em; }
+  #start>svg { animation:play 1.1s steps(2,end) infinite; }
+  @keyframes play { 50% { transform:translateX(.17em); } }
+  .strip,.strip span { display:flex; align-items:center; white-space:nowrap; }
+  .strip { gap:2.05em; color:var(--dim); font-size:clamp(10px,calc(var(--unit)*1.13),25px); }
+  .strip span { gap:.57em; }
+  .strip b { font-weight:400; }
+  .fullscreen[hidden] { display:none; }
+  kbd { display:inline-block; font:700 .9em/1.62 "JetBrainsMono Nerd Font",monospace; letter-spacing:.045em; color:var(--paper); padding:0 .46em; min-width:.7em; border:1px solid color-mix(in srgb,var(--dim) 53%,transparent); border-bottom-width:2px; border-radius:.25em; background:color-mix(in srgb,var(--paper) 5%,var(--bg)); }
+  #title-keys { top:93.4%; }
+  #play-keys { position:absolute; bottom:3.2vh; left:50%; transform:translateX(-50%); }
+  #meter { height:.6em; width:4.8em; background:linear-gradient(to right,var(--violet) var(--charge),color-mix(in srgb,var(--violet) 20%,var(--bg)) var(--charge)); mask:repeating-linear-gradient(to right,black 0 17%,transparent 17% 20%); }
+  #power { position:absolute; inset:0 0 auto; }
+  #powerfill { height:.55vh; background:var(--gold); }
+  .key,#help td:first-child { color:var(--violet); font-weight:bold; }
+  .dim { color:var(--dim); }
+  #help table { margin:1.4em auto; border-spacing:1.3em .5em; font-size:clamp(10px,calc(var(--unit)*1.26),30px); text-align:left; }
+  .pop { position:absolute; z-index:1; font-weight:bold; color:var(--gold); text-shadow:0 2px var(--bg),2px 0 var(--bg),-2px 0 var(--bg),0 -2px var(--bg); pointer-events:none; }
+  .screen [data-code],body.playing #session [data-code] { pointer-events:auto; cursor:pointer; }
+  [data-code]:hover kbd { color:var(--violet); border-color:var(--violet); }
+  @media (min-aspect-ratio: 6/5) {
+    #title > :is(#chase,#brand,#tagline,#start) { left:73%; }
+    #title #chase { top:29%; }
+    #brand { width:calc(var(--unit)*37); top:44%; }
+    #tagline { top:56%; }
+    #start { top:68%; }
+  }
+  @media (min-aspect-ratio: 29/20) {
+    body.live #hud { top:4.5vh; }
+    #lives,#dots { top:calc(4.5vh + var(--unit)*3.8); }
+    #play-keys { left:2.8vw; right:2.8vw; bottom:4.5vh; transform:none; display:grid; grid-template-columns:auto auto; justify-content:space-between; row-gap:1.15em; }
+    #play-keys span:first-child { grid-row:1 / 3; align-self:end; }
+    #play-keys span:not(:first-child) { justify-self:end; }
+  }
+  @media (aspect-ratio < 6/5) {
+    #title #chase { top:4.55%; width:min(42vw,32vh); }
+    #brand { top:59%; width:min(58vw,39vh); }
+    #tagline { top:67.5%; font-size:min(3.35vw,1.94vh); }
+    #start { top:77%; font-size:min(3.55vw,2.05vh); }
+    .strip { font-size:min(2.65vw,1.75vh); gap:1.25em; }
+    #title-keys { top:91%; flex-wrap:wrap; justify-content:center; width:94%; }
+    #hud,body.live #hud { --num:min(3.15vw,2.5vh); top:2vh; }
+    #lives,#dots { top:calc(2vh + min(3.15vw,2.5vh) + 22px); }
+    #help table { border-spacing:.6em; }
+  }
+  @media (max-aspect-ratio: 4/5) {
+    #title-keys { display:grid; grid-template-columns:auto auto; }
+    #help table { font-size:2.8vw; }
+  }
+  @media (max-height:520px) {
+    .screen p { margin:.52em auto; font-size:3vh; }
+    #help table { margin:.3em auto; font-size:2.9vh; }
+    #start { font-size:2.2vh; }
+    .strip { font-size:2.1vh; }
+    .label,body.live .label { font-size:2vh; }
+  }
+  @media (pointer:coarse) {
+    #title-keys,#play-keys { font-size:clamp(11px,min(3.2vw,2.6vh),22px); }
+    #play-keys [data-code],#title-keys [data-code] { padding:.85em .35em; }
+    #play-keys [data-code]:not(:first-child) kbd,#volume-key { display:none; }
+    #play-keys [data-code]:not(:first-child) { font-weight:bold; color:var(--paper); }
+    #play-keys { bottom:max(2vh,env(safe-area-inset-bottom)); row-gap:.3em; }
+    #paused span[data-code] { display:inline-block; }
+    #paused [data-code],#over [data-code],#help [data-code] { padding:.7em .3em; }
+  }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
+     three.min.js beside the games, since a page opened from a file can load a
+     script next to it but not a module. -->
+<script src="../three.min.js"></script>
+</head>
+<body>
+<div id="hud">
+  <div class="counter"><div class="label">Score</div><span id="score">0</span><div id="score-digits"></div></div>
+  <div class="counter high"><div class="label"><svg id="trophy" viewBox="0 0 13 12" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 0h9v1h2v5h-2v1H9V6H8v2H7v2h3v2H3v-2h3V8H5V6H4v1H2V6H0V1h2zM1 2v3h1v1h1V4H2V2zm11 0h-1v2h-1v2h1V5h1zM4 1v3h1V1z"/></svg>Best</div><span id="best">0</span><div id="best-digits"></div></div>
+</div>
+<div id="session">
+  <div id="ready">Arrows / WASD<span>Tap or hold to move</span></div>
+  <div id="lives"></div><div id="dots"></div>
+  <div class="strip" id="play-keys">
+    <span data-code="Space"><kbd>SPACE</kbd> Dash <i id="meter"></i></span>
+    <span data-code="KeyF" class="fullscreen"><kbd>F</kbd> <b id="fullscreen-label">Fullscreen</b></span>
+    <span data-code="Escape"><kbd>ESC</kbd> Pause</span>
+  </div>
+  <div id="power"><div id="powerfill"></div></div>
+</div>
+
+<div id="title" class="screen show">
+  <canvas id="chase" width="576" height="128" aria-hidden="true"></canvas>
+  <h1 id="brand" aria-label="Omarchy Dash">
+    <svg aria-hidden="true" viewBox="0 0 436 78" shape-rendering="crispEdges">
+      <defs>
+        <path id="dashType" fill-rule="evenodd" d="M0 0H48V6H54V12H60V48H54V54H48V60H0ZM18 12V48H36V42H42V18H36V12Z
+          M66 60V12H72V6H78V0H114V6H120V12H126V60H108V42H84V60ZM84 30H108V18H102V12H90V18H84Z
+          M132 60V48H174V36H138V30H132V6H138V0H192V12H150V24H186V30H192V54H186V60Z
+          M198 0H216V24H240V0H258V60H240V36H216V60H198Z"/>
+        <path id="speed" d="M0 0H55V6H0ZM14 14H53V20H14ZM29 28H50V34H29Z"/>
+      </defs>
+      <g transform="translate(95 3) skewX(-11)">
+        <use href="#dashType" fill="var(--deep)" y="12"/>
+        <use href="#dashType" fill="var(--violet)" y="6"/>
+        <use href="#dashType" fill="var(--paper)"/>
+      </g>
+      <g fill="var(--violet)"><use href="#speed" x="12" y="19"/><use href="#speed" transform="translate(424 19) scale(-1 1)"/></g>
+    </svg>
+  </h1>
+  <p id="tagline">Collect every dot. Dodge the bugs.</p>
+  <div id="start" data-code="Space"><svg viewBox="0 0 8 10" aria-hidden="true"><path fill="currentColor" d="M0 0H2V1H4V2H6V4H8V6H6V8H4V9H2V10H0Z"/></svg><span id="start-type">Press Space</span></div>
+  <div class="strip" id="title-keys">
+    <span id="move-hint"><kbd class="arrows">← ↑ ↓ →</kbd> / <kbd>WASD</kbd> Move</span>
+    <span><kbd id="dash-key">SPACE</kbd> Dash</span>
+    <span data-code="KeyM"><kbd id="volume-key">M</kbd> <b id="volume">Sound on</b></span>
+    <span data-code="Slash"><kbd>?</kbd> Help</span>
+  </div>
+</div>
+
+<div id="paused" class="screen"><div>
+  <h1>Paused</h1>
+  <p><span data-code="Escape"><kbd>ESC</kbd> Resume</span> &nbsp; <span data-code="Slash"><kbd>?</kbd> Controls</span></p>
+  <p class="leave" data-code="KeyQ"><kbd>Q</kbd> Back to Game Vibes</p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title">Game over</h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <p data-code="Space"><kbd>SPACE</kbd> Play again</p>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1>Controls</h1>
+  <p>Collect every dot in the square maze.</p>
+  <p class="key">Stars let you catch bugs for bonus points.</p>
+  <table>
+    <tr id="move-help"><td>Arrows / WASD</td><td>Tap for one tile or hold to move</td></tr>
+    <tr id="dash-help"><td>Space</td><td>Start, dash through bugs, replay</td></tr>
+    <tr class="fullscreen"><td>F</td><td>Toggle fullscreen</td></tr>
+    <tr><td>Esc / P</td><td>Pause or resume</td></tr>
+    <tr class="leave"><td>Q</td><td>Leave while paused</td></tr>
+    <tr><td>M</td><td>Toggle sound</td></tr>
+    <tr><td>?</td><td>Help on title or pause</td></tr>
+  </table>
+  <p class="dim" data-code="Slash">Press any key to close</p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'omarchy-dash';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => Math.floor(value).toLocaleString();
+const KEY_REPEAT = false;                 // true: a held move key repeats, for cursors on boards and cards
+
+// =============================================================================
+// THE FRAME, PART ONE: what the game builds on. Keep it; change only ACTIONS, the camera,
+// the lights and the fog. The game may use: renderer, scene, camera, sun, fitCamera, saved,
+// FIXED_SEED, random, isHeld, wasPressed, pointer, wasClicked, pick, pickPlane, sound, noise,
+// score, best, state, shake, $. Names starting with _ are the frame's alone.
+// =============================================================================
+
+// omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
+// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+// Saved data. Storage can fail or hold junk; the game must still run.
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1>NO 3D</h1><p>This game needs WebGL, and the browser could not start it on this computer.</p><p class="dim"></p></div></div>');
+  document.querySelector('.screen .dim').textContent = error.message;
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PALETTE.background);
+scene.fog = null;
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
+
+// Lit this way, a MeshStandardMaterial shows close to its PALETTE colour in dark and light themes alike.
+const _light = PALETTE.mode === 'light';
+scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.7 : 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.2 : 1.5);
+sun.position.set(6, 15, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 });
+scene.add(sun);
+
+// Aim the camera down at a width × depth area around target, tilted from the horizontal, and back it
+// off until all four corners of the area are inside the window with a margin. Call it from resized().
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;   // behind the camera
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (typeof resized === 'function') resized();
+});
+
+// Keys. isHeld() is what is down now. wasPressed() is what went down since it was last asked: once per
+// frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
+const ACTIONS = {
+  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
+  action: ['Space', 'Enter'], fullscreen: ['KeyF'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'],
+};
+const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => ACTIONS[action].some(code => _held.has(code));
+const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
+addEventListener('keydown', event => {
+  if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(event.code); _stepPressed.add(event.code); }
+  _held.add(event.code);
+  _unlockSound();
+});
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+// The mouse, for games that want it. pointer.x/y run -1..1 across the window; wasClicked(button) works
+// like wasPressed (0 left, 1 middle, 2 right); pick(objects) is the nearest hit under the pointer, or null.
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });  // a clicked button must not keep focus for Space
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+// Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — Omarchy Dash
+// =============================================================================
+// The maze grows from the same green wall as the square Omarchy mark.
+// # is a wall, . is the outer notch, o is a dot and * is a star.
+const maze = `
+###############
+#*ooooo#ooooo*#
+#o###o###o###o#
+#o#ooo#o#ooo#o#
+#o#o###o###o#o#
+#ooooo#o#ooo#o#
+#o###o#o#o###o#
+###ooooooooooo#
+#o#o#o#o#o#o#o#
+#ooo#o#o#o#o#o#
+#o#o###o###o#o#
+#o#ooo#o#ooo#o#
+#o###o###o###o#
+#*ooooo#ooooo*#
+########.######`.trim().split('\n');
+const W = maze[0].length, H = maze.length;
+const names = ['right', 'down', 'left', 'up'];
+const steps = [[1,0],[0,1],[-1,0],[0,-1]];
+const opposite = d => (d+2)%4;
+const nodes = [], tiles = new Map();
+const cell = (x,y) => tiles.get(y * W + x);
+// Start the right-hand bugs in the two alcoves so the first turn is safe.
+const spawns = [[4,1,2],[8,13,0],[4,13,2],[8,1,0]];
+const releaseTimes = [1.6,3.8,2.5,3.4];
+const DASH_TIME = .38, COOLDOWN = 3.3, POWER_TIME = 4.6;
+let hero, bugs, time, lives, remaining, total, queued, heldDir, death, clear;
+let dash, cooldown, power, chain, shield, waiting, eaten, freeze;
+let finger = null, gesture = -1;
+const camX = (W-1)/2, centerY = (H-1)/2;
+let camY, viewHeight, anim = 0;
+
+function makePaths() {
+  for (let y=0; y<H; ++y) for (let x=0; x<W; ++x) {
+    const tile = maze[y][x];
+    if (tile!=='o' && tile!=='*') continue;
+    const n = {x, y, id:nodes.length, star:tile==='*', full:true};
+    nodes.push(n);
+    tiles.set(y*W+x, n);
+  }
+  for (const n of nodes) {
+    n.next = steps.map(([dx,dy]) => cell(n.x+dx,n.y+dy));
+    n.exits = [0,1,2,3].filter(d => n.next[d]);
+  }
+  // A small, fixed maze. Cache walking distances at load so choosing turns
+  // in a chase costs at most four lookups, even with several bugs on screen.
+  for (const n of nodes) {
+    const dist = n.dist = new Int16Array(nodes.length).fill(-1);
+    const todo = [n];
+    dist[n.id] = 0;
+    for (let i=0; i<todo.length; i++) {
+      const p = todo[i];
+      for (const k of p.exits) {
+        const q = p.next[k];
+        if (dist[q.id] !== -1) continue;
+        dist[q.id] = dist[p.id]+1;
+        todo.push(q);
+      }
+    }
+  }
+}
+
+function actor(x,y,dir) {
+  return {x,y,from:cell(x,y),to:null,t:0,dir,wait:0};
+}
+function respawn() {
+  hero = actor(camX,centerY,0);
+  bugs = spawns.map(([x,y,d],i) => ({
+    ...actor(x,y,d), home:cell(x,y), type:i, wait:releaseTimes[i], goal:null, hidden:0,
+  }));
+  heldDir = queued = gesture = -1;
+  finger = null;
+  dash = power = chain = cooldown = freeze = 0;
+  shield = lives < 3 ? 2.6 : 0;
+  waiting = true;
+  clearTrail();
+}
+
+function reset() {
+  for (const n of nodes) n.full = true;
+  score = time = eaten = death = clear = shake = 0;
+  lives = 3;
+  respawn();
+  hero.from.full = false;
+  total = remaining = nodes.length-1;
+  clearEffects();
+}
+
+function reverse(a) {
+  if (a.to) {
+    [a.from,a.to] = [a.to,a.from];
+    a.t = 1-a.t;
+  }
+  a.dir = opposite(a.dir);
+}
+
+// A direction can start the game directly. Remember even a very quick tap
+// across the frame's reset, which normally consumes the starting key.
+function screenInput(code) {
+  const direction=names.findIndex(name=>ACTIONS[name].includes(code));
+  if (direction<0 || state!=='title') return false;
+  startRound();
+  queued=direction;
+  return true;
+}
+
+function readControls() {
+  const tapped=gesture===4;
+  let turn=tapped ? -1 : gesture;
+  gesture=-1;
+  for (let d=0; d<4; d++) if (wasPressed(names[d])) turn=d;
+  if (turn>=0) {
+    heldDir=turn;
+    queued=turn;
+    if (hero.to && turn===opposite(hero.dir)) {
+      reverse(hero);
+      queued=-1;
+    }
+  }
+  // Also recognize a key already held when Space started the round.
+  if (finger?.dir>=0) heldDir=finger.dir;
+  else if (heldDir<0 || !isHeld(names[heldDir])) heldDir=names.findIndex(isHeld);
+  if (waiting) {
+    if (queued<0 && heldDir<0) return;
+    waiting=false;
+  }
+  if ((tapped || wasPressed('action')) && cooldown<=0) {
+    if (!hero.to && nextDirection(hero,queued<0 && heldDir<0)<0) return;
+    dash=DASH_TIME; cooldown=COOLDOWN;
+    sound(210,.26,'triangle',1280,.18);
+    noise(.18,.045,1700);
+    burst(hero.x,hero.y,ink.violet,14);
+  }
+}
+
+function nextDirection(a,continueStraight) {
+  if (queued>=0 && a.from.next[queued]) return queued;
+  if (heldDir>=0 && a.from.next[heldDir]) return heldDir;
+  // A held swipe can queue a turn without losing momentum on the way there.
+  if ((isHeld(names[a.dir]) || finger?.turning || continueStraight) && a.from.next[a.dir]) return a.dir;
+  return -1;
+}
+
+function steer(a) {
+  const dir=nextDirection(a,dash>0);
+  queued=-1;
+  if (finger && dir===finger.dir) finger.turning=false;
+  return dir;
+}
+
+function bugTurn(b) {
+  const n = b.from;
+  if (n.exits.length===1) return n.exits[0];
+  const exits = n.exits.filter(d => d !== opposite(b.dir));
+  if (exits.length===1) return exits[0];
+  const prey = hero.to || hero.from;
+  const distance = n.dist[prey.id];
+  const near = distance < 6 + 5*(1-remaining/total);
+  const patrol = time < 8 || (time + 3*b.type) % 15 > 9 || !near;
+  if (!b.goal || n.dist[b.goal.id] < 3) {
+    b.goal = nodes[Math.floor(random()*nodes.length)];
+  }
+  let target = patrol ? b.goal : prey;
+  if (power>0) target = prey;
+  else if (!patrol && b.type%2===1) {
+    for (let i=0; i<2 && target.next[hero.dir]; ++i) target = target.next[hero.dir];
+  }
+  let bestCost = Infinity, bestDir = exits[0];
+  for (const d of exits) {
+    const next = n.next[d];
+    let cost = next.dist[target.id] * (power > 0 ? -1 : 1) + random()*1.5;
+    // Separate patrols so they can't all lock the same lane.
+    for (const other of bugs) if (other !== b && !other.hidden && next.dist[other.from.id] < 4) cost += 5;
+    if (cost<bestCost) { bestCost=cost; bestDir=d; }
+  }
+  return bestDir;
+}
+
+function move(a, distance, choose) {
+  while (distance > 0) {
+    if (!a.to) {
+      const direction = choose(a);
+      if (direction < 0) return;
+      a.dir = direction;
+      a.to = a.from.next[direction];
+    }
+    const step = Math.min(distance, 1-a.t);
+    a.t += step; distance -= step;
+    a.x = a.from.x + (a.to.x-a.from.x)*a.t;
+    a.y = a.from.y + (a.to.y-a.from.y)*a.t;
+    if (a.t<1) break;
+    a.from = a.to; a.to = null; a.t = 0;
+    if (a===hero && a.from.full) collect(a.from);
+  }
+}
+
+function collect(n) {
+  n.full = false;
+  remaining--;
+  score += n.star ? 50 : 10;
+  if (n.star) {
+    power = POWER_TIME; chain = 0;
+    for (const b of bugs) if (!b.hidden && !b.wait) reverse(b);
+    sound(523,.34,'triangle',1046,.24);
+    sound(784,.4,'sine',1568,.12);
+    burst(n.x,n.y,ink.gold,24);
+    pop('HUNT!',n.x,n.y);
+  } else {
+    const pitch = [554,659,740,831,740,659][eaten++%6];
+    sound(pitch,.065,'sine',pitch*1.38,.065);
+    burst(n.x,n.y,ink.dot,4);
+  }
+  if (!remaining) {
+    clear = .95;
+    for (const f of [523,659,784,1046]) sound(f,.85,'triangle',f*1.01,.095);
+    burst(n.x,n.y,ink.wall,48);
+  }
+}
+
+function hit(b) {
+  if (power>0) {
+    const points = 200 * 2**Math.min(chain++,3);
+    score += points;
+    pop('+'+points,b.x,b.y);
+    burst(b.x,b.y,ink.gold,24);
+    sound(390+chain*90,.22,'square',1550,.08);
+    b.hidden = 4.0;
+    freeze = .06;
+    return;
+  }
+  // A dash that connected protects through that contact, even on its last tick.
+  if (dash>0) b.phased=true;
+  if (shield>0 || b.phased) return;
+  lives--;
+  death = 1.05;
+  shake = .28;
+  noise(.36,.14,1000);
+  sound(370,.55,'sawtooth',48,.12);
+  burst(hero.x,hero.y,ink.hero,36);
+}
+
+function update(dt) {
+  if (clear > 0) {
+    clear -= dt;
+    if (clear<=0) endRound(true,{title:'MAZE CLEAR',detail:`All ${total} dots collected · ${formatScore(score)} points`});
+    return;
+  }
+  if (death > 0) {
+    death = Math.max(0,death-dt);
+    if (death===0) {
+      if (lives<=0) return endRound(false,{detail:`${total-remaining} of ${total} dots · ${formatScore(score)} points`});
+      respawn();
+    }
+    return;
+  }
+  readControls();
+  if (waiting) return;
+  if (freeze>0) { freeze -= dt; return; }
+  time += dt;
+  shield = Math.max(0,shield-dt);
+  power = Math.max(0,power-dt);
+  cooldown = Math.max(0,cooldown-dt);
+  dash = Math.max(0,dash-dt);
+  move(hero,dt*(dash>0 ? 10 : 4.35),steer);
+  if (clear) return;
+  const difficulty = Math.min(1, .7*(1-remaining/total) + .3*time/65);
+  for (const b of bugs) {
+    if (b.hidden>0) {
+      b.hidden -= dt;
+      if (b.hidden<=0) {
+        if (b.home.dist[hero.from.id]<5) b.hidden = .5;
+        else Object.assign(b,actor(...spawns[b.type]),{hidden:0,wait:.75});
+      }
+      continue;
+    }
+    if (b.wait>0) b.wait = Math.max(0,b.wait-dt);
+    else move(b, dt * (power>0 ? 2.0 : 2.35 + .08*b.type + 1.05*difficulty), bugTurn);
+    if ((b.x-hero.x)**2+(b.y-hero.y)**2 < .71**2) {
+      hit(b);
+      if (death) return;
+    } else b.phased=false;
+  }
+}
+
+
+// Pixel art is drawn at integer coordinates and sampled with nearest filtering.
+// Mix in sRGB so the maze and its shaded edges follow the current theme.
+const P = PALETTE, light = P.mode==='light';
+const black = new THREE.Color(0).getStyle(), white = new THREE.Color(0xffffff).getStyle();
+const rgb = color => new THREE.Color(color).getRGB({},THREE.SRGBColorSpace);
+const tint = (r,g,b) => new THREE.Color().setRGB(r,g,b,THREE.SRGBColorSpace).getStyle();
+function mix(a,b,t) {
+  const c = rgb(a), d = rgb(b);
+  return tint(c.r*(1-t)+d.r*t,c.g*(1-t)+d.g*t,c.b*(1-t)+d.b*t);
+}
+const bg = mix(P.background, light ? white : black,light ? .16 : .38);
+const paper = mix(P.foreground, light ? black : white, light ? .42 : .88);
+const hi = light ? white : paper, low = light ? paper : bg;
+// A few desktop themes (including Hackerman) tint *all* the swatches green.
+// Preserve the light/dark values of the desktop while separating game roles.
+function swatch(base,mask,weight=light ? .48 : .59) {
+  const a=rgb(low), b=rgb(hi);
+  const channel = k => a[k]*(1-mask[k])+b[k]*mask[k];
+  return mix(base,tint(channel('r'),channel('g'),channel('b')),weight);
+}
+const violet = swatch(P.magenta,light ? {r:.29,g:.10,b:.62} : {r:.72,g:.57,b:1}, light ? .73 : .59);
+const gold = swatch(P.yellow, light ? {r:.76,g:.35,b:0} : {r:1,g:.82,b:.26},light ? .67 : .84);
+const lime = swatch(P.green,light ? {r:.18,g:.57,b:.22} : {r:.68,g:.83,b:.32},light ? .48 : .69);
+const ink = {
+  bg, paper, violet, gold, wall:lime,
+  hero:light ? mix(P.foreground,black,.78) : mix(paper,white,.7),
+  dot:mix(paper,gold,.2), deep:mix(violet,low,.48), buttonInk:light ? white : bg,
+  bugs:[swatch(P.red,{r:1,g:.14,b:.27},.8),swatch(P.cyan,{r:.04,g:.75,b:1}),
+        swatch(P.orange,{r:1,g:.42,b:.07},.81),swatch(P.magenta,{r:1,g:.28,b:.83})],
+};
+for (const k of ['paper','bg','gold','violet','buttonInk','deep']) document.documentElement.style.setProperty('--'+k,ink[k]);
+document.documentElement.style.setProperty('--player',ink.hero);
+
+// A compact 5x7 alphabet for the arcade counters and screen headings.
+const typeface = {
+  A:'0e11111f111111',B:'1e11111e11111e',C:'0f10101010100f',D:'1e11111111111e',
+  E:'1f10101e10101f',F:'1f10101e101010',G:'0f10101711110f',H:'1111111f111111',
+  I:'0e04040404040e',J:'0702020212120c',K:'11121418141211',L:'1010101010101f',
+  M:'111b1515111111',N:'11191915131311',O:'0e11111111110e',P:'1e11111e101010',
+  Q:'0e11111115120d',R:'1e11111e141211',S:'0f10100e01011e',T:'1f040404040404',
+  U:'1111111111110e',V:'11111111110a04',W:'11111115151b11',X:'11110a040a1111',
+  Y:'11110a04040404',Z:'1f01020408101f',' ':'00000000000000',
+  0:'0e11111111110e',1:'040c040404040e',2:'1e01010e10101f',3:'1e01010e01011e',
+  4:'02060a121f0202',5:'1f10101e01011e',6:'0e10101e11110e',7:'1f010204080808',
+  8:'0e11110e11110e',9:'0e11110f01010e',
+};
+function lettering(el,text,gap=1) {
+  if (el.dataset.text===text && el.firstElementChild) return;
+  el.dataset.text = text;
+  const w = (5+gap)*text.length-gap;
+  let path='';
+  Array.from(text.toUpperCase()).forEach((c,i) => {
+    const rows = (typeface[c] || typeface[' ']).match(/../g);
+    rows.forEach((row,y) => {
+      const bits = parseInt(row,16);
+      for (let x=0; x<5;x++) if (bits & (16>>x)) path += 'M'+(i*(5+gap)+x)+' '+y+'h1v1h-1Z';
+    });
+  });
+  el.innerHTML = `<svg role="img" aria-label="${text}" viewBox="0 0 ${w} 7" shape-rendering="crispEdges"><path fill="currentColor" d="${path}"/></svg>`;
+}
+
+function surface(w,h=w) {
+  const c=document.createElement('canvas');
+  c.width=w; c.height=h;
+  const ctx=c.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+  return ctx;
+}
+function rect(ctx,col,x,y,w,h=w) {
+  ctx.fillStyle=col; ctx.fillRect(x,y,w,h);
+}
+function sprite(data,palette) {
+  const ctx=surface(data[0].length,data.length);
+  data.forEach((row,y) => [...row].forEach((v,x) => {
+    if (palette[v]) rect(ctx,palette[v],x,y,1);
+  }));
+  return ctx.canvas;
+}
+const bugFrames = [
+  ['..a.......a..','...a.....a...','..ahhhhhha...','.ahaaaaaaaha.','.aaaaaaaaaaa.','aaaiaaaaaiaaa','a.aaiaaaiaa.a','a.aiiiaiiia.a','a.saaaaaaas.a','..asssssssa..','..aa.....aa..','.aa.......aa.','.............'],
+  ['...a.....a...','..a.......a..','..ahhhhhha...','.ahaaaaaaaha.','aaaaaaaaaaaaa','a.aiaaaaaia.a','a.aaiaaaiaa.a','a.aiiiaiiia.a','..saaaaaaas..','..asssssssa..','...aa...aa...','....a...a....','.............']
+];
+function bugArt(base,frame,scared=false) {
+  const pattern = bugFrames[frame].slice();
+  if (scared) pattern.splice(5,4,'a.aiaiaiaia.a','a.aaiaaaiaa.a','a.aiaiaiaia.a','..saaaaaaas..');
+  return sprite(pattern,{a:base,h:mix(base,white,.55),s:mix(base,black,.32),i:mix(bg,black,.9)});
+}
+function starArt() {
+  return sprite([
+    '......a......','.....aha.....','.....aha.....','....ahhha....','...ahhhhha...',
+    '.aahhhhhhhaa.','ahhhhhhhhhhha','.aahhhhhhhaa.','...ahhhhha...','....ahhha....',
+    '.....aha.....','.....aha.....','......a......'
+  ],{a:gold,h:mix(gold,light ? hi : white,light ? .23 : .78)});
+}
+const starImage = starArt();
+const bugsArt = [...ink.bugs,violet,paper].map((c,i)=> [bugArt(c,0,i>=4),bugArt(c,1,i>=4)]);
+function heroArt(d,blink=false) {
+  const ctx=surface(32);
+  rect(ctx,ink.hero,0,0,32);
+  const x=8+steps[d][0]*4, y=10+steps[d][1]*4;
+  for (let i of [x,x+11]) rect(ctx,bg,i,y+(blink ? 3 : 0),5,blink ? 2 : 9);
+  return ctx.canvas;
+}
+const runner = steps.map((s,d)=>heroArt(d)), blink = heroArt(0,true);
+
+function banner(t) {
+  const c=$('chase'), ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=false;
+  const stride=Math.floor(t*6)%2;
+  ctx.drawImage(bugsArt[0][stride],26,34+stride*3,65,65);
+  ctx.drawImage(bugsArt[3][1-stride],108,37-stride*3,65,65);
+  const x=287+Math.round(5*Math.sin(t*3)), cy=64;
+  for (let i=0; i<16; i++) {
+    const s=9+i*3;
+    ctx.globalAlpha=(i+1)/19;
+    rect(ctx,violet,x-111+7*i,cy-Math.floor(s/2),8,s);
+  }
+  ctx.globalAlpha=1;
+  ctx.drawImage(t%4>3.85 ? blink : runner[0],x,cy-32,64,64);
+  for (let i=0;i<3;i++) rect(ctx,ink.dot,391+i*43,cy-5,10);
+  const s=54+Math.round(Math.sin(t*4)*4);
+  ctx.drawImage(starImage,534-s/2,cy-s/2,s,s);
+}
+
+function mazeArt() {
+  // Nearest filtering keeps each wall pixel sharp at every display size.
+  const c=surface(W,H);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    if (maze[y][x]==='#') rect(c,lime,x,y,1);
+  }
+  return c.canvas;
+}
+
+// All playfield art shares a plane at z=0. Render order layers sprites like
+// cels without parallax between the collision grid and the visible corridors.
+const plane = new THREE.PlaneGeometry(1,1);
+const dummy = new THREE.Object3D();
+const dotColor = new THREE.Color(ink.dot);
+let playerMesh, bugMeshes, heroSkins, bugSkins, stars, dots, traces, sparks, rings;
+let backdrop, boardHeight;
+const particlePool = [], labels = [], trail = [];
+const trailColors = [violet,gold,ink.hero].map(color =>
+  Array.from({length:32},(_,i)=>new THREE.Color(mix(bg,color,1-i/32))));
+function texture(img) {
+  const t=new THREE.CanvasTexture(img);
+  t.generateMipmaps=false;
+  t.minFilter=t.magFilter=THREE.NearestFilter;
+  t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function layer(order, image=null, count=0) {
+  const mat=new THREE.MeshBasicMaterial({map:image,transparent:true,depthWrite:false,depthTest:false});
+  const mesh=count ? new THREE.InstancedMesh(plane,mat,count) : new THREE.Mesh(plane,mat);
+  if (count) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder=order;
+  scene.add(mesh);
+  return mesh;
+}
+function place(mesh,x,y,w,h=w) {
+  mesh.position.set(x,-y,0);
+  mesh.scale.set(w,h,1);
+}
+function stamp(batch,x,y,w,color,h=w) {
+  dummy.position.set(x,-y,0);
+  dummy.scale.set(w,h,1);
+  dummy.updateMatrix();
+  if (color) batch.setColorAt(batch.count,color);
+  batch.setMatrixAt(batch.count++,dummy.matrix);
+}
+function upload(batch) {
+  batch.instanceMatrix.needsUpdate = true;
+  if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+}
+function sky() {
+  const c=surface(1536,960);
+  rect(c,bg,0,0,1536,960);
+  // Sparse stars in the negative space, with a few pixel crosses.
+  for (let i=0;i<530;i++) {
+    const x=Math.floor(random()*1536), y=Math.floor(random()*960);
+    const col=mix(bg,i%2 ? paper : violet,.085+random()*.23);
+    rect(c,col,x,y,i%3===0?2:1);
+  }
+  for (const [x,y,s] of [[112,194,5],[450,102,4],[1260,174,5],[1410,633,4],[300,740,6],[538,686,4],[1305,814,6],[1018,788,4],[138,838,3],[1096,68,3]]) {
+    const col=mix(bg,violet,.55);
+    rect(c,col,x-s,y,2*s+2,2);
+    rect(c,col,x,y-s,2,2*s+2);
+  }
+  return c.canvas;
+}
+function build() {
+  makePaths();
+  backdrop=layer(0,texture(sky()));
+  // Thin expanding squares pass behind the maze, like the reference clip.
+  rings=Array.from({length:3},()=>{
+    const mesh=layer(1,null,4);
+    mesh.material.color.set(lime);
+    return mesh;
+  });
+  const walls=layer(2,texture(mazeArt()));
+  place(walls,camX,centerY,W,H);
+  dots=layer(3,null,nodes.length);
+  dots.material.color.copy(dotColor);
+  stars=layer(4,texture(starImage),nodes.length);
+  traces=layer(5,null,32);
+  bugSkins=bugsArt.map(frames=>frames.map(texture));
+  bugMeshes=spawns.map(()=>layer(6,bugSkins[0][0]));
+  heroSkins=runner.map(texture);
+  playerMesh=layer(7,heroSkins[0]);
+  sparks=layer(6.5,null,96);
+  for (let i=0;i<96;i++) particlePool.push({ttl:0,color:new THREE.Color()});
+  for (let i=0;i<5;i++) {
+    const el=document.createElement('div');
+    el.className='pop';
+    el.hidden=true;
+    document.body.append(el);
+    labels.push({el,ttl:0});
+  }
+  const touch=window.matchMedia?.('(pointer: coarse)').matches;
+  lettering($('start-type'),touch ? 'TAP TO PLAY' : 'PRESS SPACE',2);
+  if (touch) {
+    $('move-hint').innerHTML='<kbd>Swipe</kbd> Move';
+    $('ready').innerHTML='Swipe to move<span>Hold to keep going</span>';
+    $('move-help').innerHTML='<td>Swipe</td><td>Hold to move, lift to stop</td>';
+    $('dash-help').innerHTML='<td>Tap</td><td>Start, dash through bugs, replay</td>';
+    for (const key of document.querySelectorAll('#dash-key,[data-code="Space"] kbd')) key.textContent='Tap';
+    document.querySelector('#help [data-code]').textContent='Tap to close';
+  }
+  for (const header of document.querySelectorAll('#help h1,#paused h1')) lettering(header,header.textContent);
+  // Fullscreen needs a user gesture. Embedded hosts can disable this API.
+  const fullscreenControls=document.querySelectorAll('.fullscreen');
+  const hideFullscreen=()=>fullscreenControls.forEach(el=>el.hidden=true);
+  if (!document.fullscreenEnabled) hideFullscreen();
+  else {
+    addEventListener('keydown',event=>{
+      if (event.code!=='KeyF' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || state==='help') return;
+      const change=document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      change.catch(hideFullscreen);
+    });
+    document.addEventListener('fullscreenchange',()=>{
+      $('fullscreen-label').textContent=document.fullscreenElement ? 'Windowed' : 'Fullscreen';
+    });
+  }
+  // Clicking the prompt or board gives Studio's game frame keyboard focus,
+  // including when the on-screen control prevents the default pointer action.
+  renderer.domElement.tabIndex=-1;
+  addEventListener('pointerdown',()=>renderer.domElement.focus({preventScroll:true}),true);
+  // The on-screen controls use the same key paths as the keyboard.
+  for (const el of document.querySelectorAll('[data-code]')) {
+    el.addEventListener('pointerdown',e=>{
+      if (e.button!==0) return;
+      e.preventDefault();
+      const code=el.dataset.code;
+      window.dispatchEvent(new KeyboardEvent('keydown',{code}));
+      window.dispatchEvent(new KeyboardEvent('keyup',{code}));
+    });
+  }
+  // Keep a short flick as a single step. A finger left down steers like a held key.
+  renderer.domElement.addEventListener('pointerdown',e=>{
+    if (e.pointerType!=='touch' || state!=='playing' || finger || death || clear) return;
+    finger={id:e.pointerId,x:e.clientX,y:e.clientY,dir:-1};
+  });
+  renderer.domElement.addEventListener('pointermove',e=>{
+    if (!finger || finger.id!==e.pointerId || state!=='playing') return;
+    const dx=e.clientX-finger.x, dy=e.clientY-finger.y;
+    if (Math.max(Math.abs(dx),Math.abs(dy)) < 16) return;
+    const dir=Math.abs(dx)>Math.abs(dy) ? (dx>0?0:2) : (dy>0?1:3);
+    if (dir!==finger.dir) {
+      gesture=dir;
+      finger.turning=!!hero.to;
+    }
+    finger.x=e.clientX; finger.y=e.clientY; finger.dir=dir;
+  });
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if (!finger || finger.id!==e.pointerId) return;
+    if (finger.dir<0 && state==='playing') gesture=4;
+    finger=null;
+  });
+  renderer.domElement.addEventListener('pointercancel',e=>{
+    if (finger && finger.id===e.pointerId) finger=null;
+  });
+  addEventListener('blur',()=>{ finger=null; gesture=-1; });
+}
+
+const fovScale=2*Math.tan(camera.fov*Math.PI/360);
+const lerp=THREE.MathUtils.lerp;
+function resized() {
+  // Put controls beside the board in landscape, above and below in portrait.
+  fitCamera(W,H,{tilt:Math.PI/2,margin:.94});
+  boardHeight=Math.max(camera.position.y*fovScale,H/(camera.aspect>=1.45 ? .93 : .77));
+  camera.rotation.set(0,0,0);
+}
+
+function frameBoard(intro) {
+  const aspect=camera.aspect;
+  let x=camX;
+  if (intro && aspect>=1.2) {
+    viewHeight=Math.max(W/.41/aspect,H/.69);
+    x+=(.5-.28)*viewHeight*aspect;
+    camY=centerY;
+  } else if (intro) {
+    viewHeight=Math.max(W/.82/aspect,H/.435);
+    camY=centerY+(.5-.307)*viewHeight;
+  } else {
+    viewHeight=boardHeight;
+    camY=centerY;
+  }
+  camera.position.set(x,-camY,viewHeight/fovScale);
+  place(backdrop,x,camY,viewHeight*aspect*1.02,viewHeight*1.02);
+}
+
+function clearTrail() { trail.length=0; }
+function paintHero(dt,intro) {
+  const scale=.83;
+  playerMesh.visible=!death && lives>0;
+  playerMesh.material.map=heroSkins[hero.dir];
+  playerMesh.material.opacity=shield>0 && Math.sin(anim*24)<0 ? .48 : 1;
+  place(playerMesh,hero.x,hero.y,scale);
+  for (let i=0;i<3;i++) {
+    const m=rings[i], f=(anim*.54+i/3)%1;
+    const s=1+f*5.6, line=viewHeight/innerHeight*1.15;
+    m.count=0;
+    for (const sign of [-1,1]) {
+      stamp(m,hero.x+sign*s/2,hero.y,line,null,s);
+      stamp(m,hero.x,hero.y+sign*s/2,s,null,line);
+    }
+    upload(m);
+    m.material.opacity=(1-f)*.25;
+    m.material.color.set(power>0 ? gold : lime);
+  }
+  if (dt>0 && !intro) {
+    const head=trail[0] || hero;
+    const d=Math.hypot(hero.x-head.x,hero.y-head.y);
+    const count=Math.max(1,Math.ceil(d/.085));
+    for (let i=1;i<=count;i++) trail.unshift({x:lerp(head.x,hero.x,i/count),y:lerp(head.y,hero.y,i/count)});
+    if (trail.length>32) trail.length=32;
+  }
+  const colors=trailColors[power ? 1 : dash ? 2 : 0];
+  traces.count=0;
+  let length=0;
+  const span=dash ? 2.8 : 1.84;
+  for (let i=0;i<trail.length;i++) {
+    const p=trail[i], q=trail[i-1] || hero;
+    length+=Math.hypot(p.x-q.x,p.y-q.y);
+    const f=Math.max(i/32,length/span);
+    if (f>=1) break;
+    stamp(traces,p.x,p.y,.86-.7*f,colors[Math.floor(f*32)]);
+  }
+  upload(traces);
+}
+function paintItems() {
+  dots.count=stars.count=0;
+  const dotSize=.15;
+  const starSize=.68+.08*Math.sin(anim*5.5);
+  for (const n of nodes) if (n.full) {
+    if (n.star) stamp(stars,n.x,n.y,starSize);
+    else stamp(dots,n.x,n.y,dotSize);
+  }
+  upload(dots); upload(stars);
+  for (const b of bugs) {
+    const m=bugMeshes[b.type];
+    const skin=power>0 ? (power<1.35 && Math.sin(anim*20)>0 ? 5 : 4) : b.type;
+    m.material.map=bugSkins[skin][Math.floor(anim*6+b.type)%2];
+    m.visible=b.hidden<=0;
+    place(m,b.x,b.y,.88);
+  }
+}
+
+function clearEffects() {
+  for (const p of particlePool) p.ttl=0;
+  for (const l of labels) { l.el.hidden=true; l.ttl=0; }
+}
+function burst(x,y,color,count) {
+  for (const p of particlePool) {
+    if (p.ttl>0) continue;
+    const angle=random()*Math.PI*2, v=(1+random()*3)*(count<6 ? .64 : 1.5);
+    p.x=x; p.y=y; p.vx=v*Math.cos(angle); p.vy=v*Math.sin(angle);
+    p.ttl=p.span=(.16+random()*.16)*(count<6 ? .62 : 1.32);
+    p.size=(count<6 ? .058 : .13)*(.65+random()*.6);
+    p.color.set(color);
+    if (--count<=0) return;
+  }
+}
+function pop(value,x,y) {
+  const l=labels.find(l=>l.ttl<=0) || labels[0];
+  // Put pickup feedback in the margins so the lanes stay clear.
+  l.x=x; l.y=y; l.side=y<centerY ? -1 : 1;
+  l.ttl=.95; l.el.textContent=value; l.el.hidden=false;
+}
+function effects(dt) {
+  sparks.count=0;
+  for (const p of particlePool) if (p.ttl>0) {
+    p.ttl-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if (p.ttl>0) stamp(sparks,p.x,p.y,p.size*p.ttl/p.span,p.color);
+  }
+  upload(sparks);
+  for (const l of labels) if (l.ttl>0) {
+    l.ttl-=dt;
+    const px=innerHeight/viewHeight, size=Math.max(12,px*.49);
+    const landscape=camera.aspect>=1.45;
+    const sign=(l.x<camX ? -1 : 1);
+    const x=landscape ? innerWidth/2+sign*(W*px/2+size*2.3) : innerWidth/2+(l.x-camX)*px;
+    const y=landscape ? innerHeight/2+(l.y-centerY)*px*.65-size*(1-l.ttl)
+                       : innerHeight/2+l.side*(H*px/2+size*(1.5-l.ttl*.6));
+    l.el.style.cssText=`left:${x}px;top:${y}px;transform:translate(-50%,-50%);font-size:${size}px;opacity:${Math.min(1,l.ttl*3)}`;
+    if (l.ttl<=0) l.el.hidden=true;
+  }
+}
+
+function hud(intro) {
+  document.body.classList.toggle('live',!intro);
+  document.body.classList.toggle('playing',state==='playing');
+  document.body.classList.toggle('waiting',waiting);
+  lettering($('score-digits'),String(score).padStart(6,'0'));
+  lettering($('best-digits'),String(best || 0).padStart(6,'0'));
+  if (intro) {
+    const volume=_muted?'Sound off':'Sound on';
+    if ($('volume').textContent!==volume) $('volume').textContent=volume;
+    banner(anim);
+  } else {
+    if ($('lives').childElementCount!==lives) $('lives').innerHTML='<i></i>'.repeat(lives);
+    const left=remaining+' LEFT';
+    if ($('dots').textContent!==left) $('dots').textContent=left;
+    $('meter').style.setProperty('--charge',100*(1-cooldown/COOLDOWN)+'%');
+    $('powerfill').style.width=100*power/POWER_TIME+'%';
+    if ((state==='over' || state==='won') && $('over-title').textContent) {
+      lettering($('over-title'),$('over-title').textContent);
+    }
+  }
+}
+function draw(dt) {
+  const intro=state==='title' || (state==='help' && !time && !document.body.classList.contains('live'));
+  if (state==='paused' || state==='help') dt=0;
+  anim+=dt;
+  frameBoard(intro);
+  paintItems();
+  paintHero(dt,intro);
+  effects(dt);
+  hud(intro);
+}
+
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  state = next;
+  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+}
+
+function startRound() {
+  reset();
+  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(won, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  // A first round that scored nothing sets no best worth cheering.
+  const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
+  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'New best!' : '';
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
+const STEP = 1 / 120, _clock = new THREE.Clock();
+let _accumulator = 0;
+
+function frame() {
+  const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, which opened the game
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
+    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  $('score').textContent = formatScore(score);
+  shake = Math.max(0, shake - dt);
+  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  renderer.render(scene, camera);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+build();
+if (typeof resized === 'function') resized();
+reset();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>

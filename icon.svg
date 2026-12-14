@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Omarchy Dash</title>
+  <rect width="256" height="256" rx="56" fill="#151526"/>
+  <path fill="#9ece6a" transform="translate(38 38) scale(12)" fill-rule="evenodd" d="M0 0H15V15H9V14H14V1H8V3H3V12H12V3H11V2H13V13H8V15H0ZM1 1V7H2V2H7V1ZM2 8H1V14H7V13H2Z"/>
+  <path fill="#fffbea" d="M94 94h68v68H94z"/>
+  <path fill="#151526" d="M118 114h11v20h-11zm23 0h11v20h-11z"/>
+</svg>
