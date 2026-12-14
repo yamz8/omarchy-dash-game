@@ -397,24 +397,47 @@ let _helpFrom = 'title';
 // =============================================================================
 // THE GAME — Omarchy Dash
 // =============================================================================
-// The maze grows from the same green wall as the square Omarchy mark.
-// # is a wall, . is the outer notch, o is a dot and * is a star.
+// # follows the Omarchy mark. A space is an empty walkable gap in its stroke.
+// The bottom notch (.) stays outside the maze.
 const maze = `
 ###############
 #*ooooo#ooooo*#
-#o###o###o###o#
-#o#ooo#o#ooo#o#
-#o#o###o###o#o#
-#ooooo#o#ooo#o#
-#o###o#o#o###o#
-###ooooooooooo#
-#o#o#o#o#o#o#o#
-#ooo#o#o#o#o#o#
-#o#o###o###o#o#
-#o#ooo#o#ooo#o#
-#o###o###o###o#
+#o#### #ooo##o#
+#o#ooooooooo#o#
+#o#ooooooooo#o#
+#o#ooooooooo#o#
+#o ooooooooo#o#
+###ooooooooo o#
+#o ooooooooo#o#
+#o#ooooooooo#o#
+#o#ooooooooo#o#
+#o#ooooooooo#o#
+#o#### # ####o#
 #*ooooo#ooooo*#
-########.######`.trim().split('\n');
+########.######`.trim().split('\n').map(row=>[...row]);
+// Trace the broken spiral from the upper right. Each gap is an ordinary
+// step in the grid, including the four approaches to the center.
+const spiral=[];
+function extendMark() {
+  function line(x,y,endX,endY) {
+    for (;;) {
+      maze[y][x]='+';
+      spiral.push([x,y]);
+      if (x===endX && y===endY) break;
+      x+=Math.sign(endX-x);
+      y+=Math.sign(endY-y);
+    }
+  }
+  line(10,2,9,2);
+  line(10,4,6,4);
+  line(4,4,4,6);
+  line(5,6,6,6);
+  line(4,8,6,8);
+  line(4,10,8,10);
+  line(10,10,10,8);
+  line(9,8,8,8);
+  line(10,6,8,6);
+}
 const W = maze[0].length, H = maze.length;
 const names = ['right', 'down', 'left', 'up'];
 const steps = [[1,0],[0,1],[-1,0],[0,-1]];
@@ -434,8 +457,8 @@ let camY, viewHeight, anim = 0;
 function makePaths() {
   for (let y=0; y<H; ++y) for (let x=0; x<W; ++x) {
     const tile = maze[y][x];
-    if (tile!=='o' && tile!=='*') continue;
-    const n = {x, y, id:nodes.length, star:tile==='*', full:true};
+    if (tile!=='o' && tile!=='*' && tile!==' ') continue;
+    const n = {x, y, id:nodes.length, star:tile==='*', full:false};
     nodes.push(n);
     tiles.set(y*W+x, n);
   }
@@ -478,12 +501,15 @@ function respawn() {
 }
 
 function reset() {
-  for (const n of nodes) n.full = true;
   score = time = eaten = death = clear = shake = 0;
   lives = 3;
   respawn();
-  hero.from.full = false;
-  total = remaining = nodes.length-1;
+  total = 0;
+  for (const n of nodes) {
+    n.full = n!==hero.from && maze[n.y][n.x]!==' ';
+    if (n.full) total++;
+  }
+  remaining = total;
   clearEffects();
 }
 
@@ -544,7 +570,9 @@ function nextDirection(a,continueStraight) {
 
 function steer(a) {
   const dir=nextDirection(a,dash>0);
-  queued=-1;
+  // When still moving forward, remember a turn tapped one tile early.
+  const upcoming=dir===a.dir && queued>=0 && queued!==dir && a.from.next[dir].next[queued];
+  if (!upcoming) queued=-1;
   if (finger && dir===finger.dir) finger.turning=false;
   return dir;
 }
@@ -809,13 +837,23 @@ function banner(t) {
   ctx.drawImage(starImage,534-s/2,cy-s/2,s,s);
 }
 
-function mazeArt() {
-  // Nearest filtering keeps each wall pixel sharp at every display size.
+function buildMazeArt() {
   const c=surface(W,H);
+  const wall=(x,y)=>rect(c,lime,x,y,1);
   for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
-    if (maze[y][x]==='#') rect(c,lime,x,y,1);
+    if (maze[y][x]==='#') wall(x,y);
   }
-  return c.canvas;
+  const map=texture(c.canvas);
+  place(layer(2,map),camX,centerY,W,H);
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let drawn=0;
+  // Trace the line once. Starting a round immediately shows the complete maze.
+  return function reveal(intro) {
+    const end=intro && !reduced ? Math.min(spiral.length,Math.floor(anim*32)) : spiral.length;
+    if (drawn>=end) return;
+    while (drawn<end) wall(...spiral[drawn++]);
+    map.needsUpdate=true;
+  };
 }
 
 // All playfield art shares a plane at z=0. Render order layers sprites like
@@ -824,7 +862,7 @@ const plane = new THREE.PlaneGeometry(1,1);
 const dummy = new THREE.Object3D();
 const dotColor = new THREE.Color(ink.dot);
 let playerMesh, bugMeshes, heroSkins, bugSkins, stars, dots, traces, sparks, rings;
-let backdrop, boardHeight;
+let backdrop, boardHeight, revealMaze;
 const particlePool = [], labels = [], trail = [];
 const trailColors = [violet,gold,ink.hero].map(color =>
   Array.from({length:32},(_,i)=>new THREE.Color(mix(bg,color,1-i/32))));
@@ -876,6 +914,7 @@ function sky() {
   return c.canvas;
 }
 function build() {
+  extendMark();
   makePaths();
   backdrop=layer(0,texture(sky()));
   // Thin expanding squares pass behind the maze, like the reference clip.
@@ -884,12 +923,11 @@ function build() {
     mesh.material.color.set(lime);
     return mesh;
   });
-  const walls=layer(2,texture(mazeArt()));
-  place(walls,camX,centerY,W,H);
+  revealMaze=buildMazeArt();
   dots=layer(3,null,nodes.length);
   dots.material.color.copy(dotColor);
   stars=layer(4,texture(starImage),nodes.length);
-  traces=layer(5,null,32);
+  traces=layer(1.5,null,32);
   bugSkins=bugsArt.map(frames=>frames.map(texture));
   bugMeshes=spawns.map(()=>layer(6,bugSkins[0][0]));
   heroSkins=runner.map(texture);
@@ -1120,6 +1158,7 @@ function draw(dt) {
   if (state==='paused' || state==='help') dt=0;
   anim+=dt;
   frameBoard(intro);
+  revealMaze(intro);
   paintItems();
   paintHero(dt,intro);
   effects(dt);
