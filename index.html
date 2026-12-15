@@ -488,15 +488,17 @@ function actor(x,y,dir) {
   return {x,y,from:cell(x,y),to:null,t:0,dir,wait:0};
 }
 function respawn() {
+  // Only wait for input and stagger the bugs after losing a life.
+  waiting = lives < 3;
   hero = actor(camX,centerY,0);
+  hero.autoMove = !waiting;
   bugs = spawns.map(([x,y,d],i) => ({
-    ...actor(x,y,d), home:cell(x,y), type:i, wait:releaseTimes[i], goal:null, hidden:0,
+    ...actor(x,y,d), home:cell(x,y), type:i, wait:waiting ? releaseTimes[i] : 0, goal:null, hidden:0,
   }));
   heldDir = queued = gesture = -1;
   finger = null;
   dash = power = chain = cooldown = freeze = 0;
-  shield = lives < 3 ? 2.6 : 0;
-  waiting = true;
+  shield = waiting ? 2.6 : 0;
   clearTrail();
 }
 
@@ -547,10 +549,10 @@ function readControls() {
   // Also recognize a key already held when Space started the round.
   if (finger?.dir>=0) heldDir=finger.dir;
   else if (heldDir<0 || !isHeld(names[heldDir])) heldDir=names.findIndex(isHeld);
-  if (waiting) {
-    if (queued<0 && heldDir<0) return;
+  if (turn>=0 || queued>=0 || heldDir>=0) {
     waiting=false;
-  }
+    hero.autoMove=false;
+  } else if (waiting) return;
   if ((tapped || wasPressed('action')) && cooldown<=0) {
     if (!hero.to && nextDirection(hero,queued<0 && heldDir<0)<0) return;
     dash=DASH_TIME; cooldown=COOLDOWN;
@@ -569,7 +571,7 @@ function nextDirection(a,continueStraight) {
 }
 
 function steer(a) {
-  const dir=nextDirection(a,dash>0);
+  const dir=nextDirection(a,a.autoMove || dash>0);
   // When still moving forward, remember a turn tapped one tile early.
   const upcoming=dir===a.dir && queued>=0 && queued!==dir && a.from.next[dir].next[queued];
   if (!upcoming) queued=-1;
